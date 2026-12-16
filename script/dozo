@@ -17,6 +17,10 @@ define pod <<"=cut"
 
 dozo - Dôzo, Docker with Zero Overhead
 
+=head1 VERSION
+
+Version 1.04
+
 =head1 SYNOPSIS
 
 dozo -I IMAGE [ options ] [ command ... ]
@@ -48,10 +52,6 @@ dozo -I IMAGE [ options ] [ command ... ]
     -P, --port=#       port mapping (repeatable)
     -O, --other=#      additional docker options (repeatable)
     -S, --status       show live containers and derived images
-
-=head1 VERSION
-
-Version 1.04
 
 =head1 USAGE
 
@@ -92,11 +92,10 @@ installed in the container will remain available for subsequent use.
 
 # -h callback: show help from POD
 help() {
-    sed -E \
+    sed -nE \
         -e '/^$/N' \
-        -e 's/^(\n*)=head[0-9]* */\1/' \
-        -e '/^\n*[#=]/d' \
-        -e '/Version/q' \
+        -e '/^\n*=head1 (NAME|VERSION|SYNOPSIS)$/!{ /^\n*=head1/q; }' \
+        -e '/^\n*([#=]|$)/!p' \
         <<< "$pod"
     exit 0
 }

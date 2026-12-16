@@ -7,6 +7,10 @@
 
 dozo - Dôzo, Docker with Zero Overhead
 
+# VERSION
+
+Version 1.04
+
 # SYNOPSIS
 
 dozo -I IMAGE \[ options \] \[ command ... \]
@@ -38,10 +42,6 @@ dozo -I IMAGE \[ options \] \[ command ... \]
     -P, --port=#       port mapping (repeatable)
     -O, --other=#      additional docker options (repeatable)
     -S, --status       show live containers and derived images
-
-# VERSION
-
-Version 1.04
 
 # USAGE
 

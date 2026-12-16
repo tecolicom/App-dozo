@@ -46,6 +46,10 @@ subtest 'help option' => sub {
     like($out, qr/--image/, '--help shows --image option');
     like($out, qr/--live/, '--help shows --live option');
     like($out, qr/--kill/, '--help shows --kill option');
+    like($out, qr/\A\ndozo - .*\n\nVersion \d/, 'the name and the version first');
+    unlike($out, qr/^(NAME|VERSION|SYNOPSIS|USAGE|=)/m, 'no headings');
+    unlike($out, qr/When executed without arguments/, 'no USAGE');
+    unlike($out, qr/^\s*\z/m, 'no empty line at the end');
 };
 
 # Test: missing image error
