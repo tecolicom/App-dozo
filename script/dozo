@@ -108,10 +108,10 @@ version() {
 }
 
 # --bundle callback: print this script with getoptlong.sh inserted
-# after the first line, so that the result runs as a single file.  It
-# exits while the options are parsed, before the buffered messages are
-# printed.  A script that is bundled already (it has the mark) is
-# printed as it is.
+# after the first line, so that the result runs as a single file, each
+# part on a page of its own (#^L).  It exits while the options are
+# parsed, before the buffered messages are printed.  A script that is
+# bundled already (it has the mark) is printed as it is.
 GOL_MARK='# getoptlong.sh embedded by dozo --bundle'
 bundle() {
     local self=${BASH_SOURCE[0]} gol= dir
@@ -128,10 +128,12 @@ bundle() {
     [[ $gol || ! -r getoptlong.sh ]] || gol=./getoptlong.sh
     [[ $gol ]] || die "getoptlong.sh not found in PATH"
     head -n 1 "$self"
+    echo $'#\f'
     echo "$GOL_MARK"
     echo "# getoptlong.sh version $GOL_VERSION"
     sed -e 1d "$gol"
     echo "# end of getoptlong.sh"
+    echo $'#\f'
     sed -e 1d "$self"
     exit 0
 }

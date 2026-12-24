@@ -208,7 +208,7 @@ subtest '--bundle' => sub {
     open my $fh, '<', $bundled or die;
     my $text = do { local $/; <$fh> };
     close $fh;
-    like($text, qr/\A#!.*\n# getoptlong\.sh embedded by dozo --bundle\n(?s:.*)^gol_parse \(\)(?s:.*)^# end of getoptlong\.sh\n/m,
+    like($text, qr/\A#!.*\n#\f\n# getoptlong\.sh embedded by dozo --bundle\n(?s:.*)^gol_parse \(\)(?s:.*)^# end of getoptlong\.sh\n/m,
          'getoptlong.sh is inserted after the first line');
     my ($orig) = do { local(@ARGV, $/) = ($dozo); <> };
     my $body = $orig =~ s/\A.*\n//r;
