@@ -28,6 +28,7 @@ dozo -I IMAGE [ options ] [ command ... ]
     -h, --help         show help
         --version      show version
         --bundle       print a self-contained dozo
+        --norc         do not read .dozorc (first option only)
     -d, --debug        debug mode (show full command)
     -x, --trace        trace mode (set -x)
     -q, --quiet        quiet mode
@@ -134,6 +135,10 @@ bundle() {
     sed -e 1d "$self"
     exit 0
 }
+
+# --norc callback: called only when it is not the first option, which is
+# taken before .dozorc is read
+norc() { die "--norc must be the first option on the command line"; }
 
 # -x callback: trace mode
 trace() { [[ $2 ]] && set -x || set +x; }
@@ -398,11 +403,25 @@ display=
 # Read .dozorc
 ##############################################################################
 
+# No .dozorc is read with --norc as the first option, DOZO_NORC, or
+# GETOPTEX_NO_USER_SETTINGS, which is 1 or * for all commands, or a list
+# of command names separated by spaces or commas, as in Getopt::EX
+no_rc() {
+    [[ ${DOZO_NORC:-0} != 0 ]] && return
+    local names=${GETOPTEX_NO_USER_SETTINGS:-}
+    [[ $names == 1 || $names == '*' ||
+       " ${names//[,[:space:]]/ } " == *" dozo "* ]]
+}
+
 # Collect .dozorc paths in reverse priority order (lowest first)
 declare -a rcpath=()
-[[ $HOME != "$cwd" ]] && rcpath+=("$HOME")
-[[ $top_dir && $top_dir != "$cwd" && $top_dir != "$HOME" ]] && rcpath+=("$top_dir")
-rcpath+=(.)
+if [[ ${1:-} == --norc ]]; then
+    shift
+elif ! no_rc; then
+    [[ $HOME != "$cwd" ]] && rcpath+=("$HOME")
+    [[ $top_dir && $top_dir != "$cwd" && $top_dir != "$HOME" ]] && rcpath+=("$top_dir")
+    rcpath+=(.)
+fi
 
 # Collect options from .dozorc files; rc_files and rc_counts keep the
 # file and the number of words of each, to tell where an option is from
@@ -463,6 +482,7 @@ declare -A OPTS=(
     [       help | h ! # show help                       ]=
     [    version |   ! # show version                    ]=
     [     bundle |   ! # print self-contained dozo       ]=
+    [       norc |   ! # do not read .dozorc             ]=
     [      debug | d   # debug mode                      ]=
     [      trace | x ! # trace mode (set -x)             ]=
     [      quiet | q   # quiet mode                      ]=
@@ -1238,6 +1258,13 @@ available:
 
 A file made this way prints itself again.
 
+=item B<--norc>
+
+Do not read any F<.dozorc>.  This has to be the first option on the
+command line, and is an error anywhere else, including in F<.dozorc>.
+To give it to B<dozo> called by another command, set C<DOZO_NORC>.
+See L</CONFIGURATION FILE>.
+
 =item B<-d>, B<--debug>
 
 Enable debug mode. Shows the full docker command line that will be executed.
@@ -1742,6 +1769,12 @@ You can use any command line option in the configuration file:
     -E CUSTOM_VAR=value
     -V /data:/data
 
+None of them is read with B<--norc> as the first option, or with the
+environment variable C<DOZO_NORC> (see L</Configuration Variables>):
+
+    dozo --norc -I alpine ls
+    DOZO_NORC=1 make test
+
 Lines starting with C<#> are treated as comments.  A C<#> in the middle
 of a line does B<not> start a comment, and a trailing comment is not
 supported.
@@ -1895,6 +1928,19 @@ unless B<--no-secrets> is given
 Specifies the default Docker image used when C<-D> (C<--default>) option
 is given. If not set, C<tecolicom/xlate> is used, which resolves to its
 C<latest> tag.
+
+=item C<DOZO_NORC>
+
+When set to anything but C<0> or an empty string, no F<.dozorc> is
+read, as with B<--norc>.  Use this when B<dozo> is called by another
+command, such as C<make>.  It is not passed to the container.
+
+=item C<GETOPTEX_NO_USER_SETTINGS>
+
+The variable of L<Getopt::EX>, which stops the startup files of
+commands: C<1> or C<*> for all of them, or a list of names separated
+by spaces or commas.  No F<.dozorc> is read when it is for all, or has
+C<dozo> in the list.
 
 =back
 

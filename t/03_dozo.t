@@ -34,6 +34,7 @@ my $dozo = File::Spec->rel2abs('script/dozo');
 # Use empty temp dir to avoid reading any .dozorc (HOME, git top, cwd)
 my $empty_home = tempdir(CLEANUP => 1);
 $ENV{HOME} = $empty_home;
+delete @ENV{qw(DOZO_NORC GETOPTEX_NO_USER_SETTINGS)};
 chdir $empty_home or die "Cannot chdir to $empty_home: $!";
 
 # Check if dozo exists
@@ -100,6 +101,56 @@ subtest '.dozorc parsing' => sub {
     $out = `$dozo echo test 2>&1`;
     like($out, qr/image.*must be specified/i, '.dozorc with quoted args is parsed without error');
     unlike($out, qr/xargs|error|unterminated/i, 'no parsing error for quoted args');
+};
+
+# Test: --norc and the environment variables which stop .dozorc
+subtest 'no .dozorc' => sub {
+    my $home = tempdir(CLEANUP => 1);
+    my $top  = "$home/top";
+    my $sub  = "$top/sub";
+    mkdir $_ or die for $top, $sub;
+    system("git init -q $top") == 0 or die;
+    my $name = 'a';
+    for my $dir ($home, $top, $sub) {
+        open my $fh, '>', "$dir/.dozorc" or die;
+        print $fh "-I alpine -E RC_", $name++, "=1\n";
+    }
+    local $ENV{HOME} = $home;
+    chdir $sub or die;
+    my $run = sub { scalar `$dozo @_ -n -I busybox echo test 2>&1` };
+
+    like($run->(), qr/RC_a=1.*RC_b=1.*RC_c=1/, 'all of them are read');
+    my $out = $run->('--norc');
+    like($out, qr/docker run .*busybox echo test/, '--norc: runs');
+    unlike($out, qr/RC_|dozorc/, '--norc: none is read');
+    for my $v (qw(1 yes)) {
+        local $ENV{DOZO_NORC} = $v;
+        unlike($run->(), qr/RC_|dozorc/, "DOZO_NORC=$v: none is read");
+        unlike($run->('--norc'), qr/RC_|must be/, "DOZO_NORC=$v with --norc");
+    }
+    for my $v ('', 0) {
+        local $ENV{DOZO_NORC} = $v;
+        like($run->(), qr/RC_a=1/, "DOZO_NORC='$v': read");
+    }
+    for my $v ('1', '*', 'dozo', 'nup dozo', 'nup,dozo,greple', "nup\tdozo") {
+        local $ENV{GETOPTEX_NO_USER_SETTINGS} = $v;
+        unlike($run->(), qr/RC_|dozorc/, "GETOPTEX_NO_USER_SETTINGS='$v': none is read");
+    }
+    for my $v ('', 0, 'nup', 'dozo2,mydozo') {
+        local $ENV{GETOPTEX_NO_USER_SETTINGS} = $v;
+        like($run->(), qr/RC_a=1/, "GETOPTEX_NO_USER_SETTINGS='$v': read");
+    }
+
+    $out = `$dozo -q --norc -I alpine echo test 2>&1`;
+    isnt($?, 0, '--norc after another option is an error');
+    like($out, qr/--norc must be the first option/, 'and is told');
+    like(`$dozo --norc -n -I busybox echo --norc 2>&1`, qr/echo --norc$/m,
+         '--norc of the command is left alone');
+    open my $fh, '>', "$sub/.dozorc" or die;
+    print $fh "--norc\n";
+    close $fh;
+    like($run->(), qr/--norc must be the first option/, '--norc in .dozorc is an error');
+    chdir $empty_home or die;
 };
 
 # Test: -V option without colon (same path mount)

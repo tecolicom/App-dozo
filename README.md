@@ -18,6 +18,7 @@ dozo -I IMAGE \[ options \] \[ command ... \]
     -h, --help         show help
         --version      show version
         --bundle       print a self-contained dozo
+        --norc         do not read .dozorc (first option only)
     -d, --debug        debug mode (show full command)
     -x, --trace        trace mode (set -x)
     -q, --quiet        quiet mode
@@ -205,6 +206,13 @@ variables as well.
         dozo --bundle > ~/.local/bin/dozo-single
 
     A file made this way prints itself again.
+
+- **--norc**
+
+    Do not read any `.dozorc`.  This has to be the first option on the
+    command line, and is an error anywhere else, including in `.dozorc`.
+    To give it to **dozo** called by another command, set `DOZO_NORC`.
+    See ["CONFIGURATION FILE"](#configuration-file).
 
 - **-d**, **--debug**
 
@@ -685,6 +693,12 @@ You can use any command line option in the configuration file:
     -E CUSTOM_VAR=value
     -V /data:/data
 
+None of them is read with **--norc** as the first option, or with the
+environment variable `DOZO_NORC` (see ["Configuration Variables"](#configuration-variables)):
+
+    dozo --norc -I alpine ls
+    DOZO_NORC=1 make test
+
 Lines starting with `#` are treated as comments.  A `#` in the middle
 of a line does **not** start a comment, and a trailing comment is not
 supported.
@@ -796,6 +810,19 @@ unless **--no-secrets** is given
     Specifies the default Docker image used when `-D` (`--default`) option
     is given. If not set, `tecolicom/xlate` is used, which resolves to its
     `latest` tag.
+
+- `DOZO_NORC`
+
+    When set to anything but `0` or an empty string, no `.dozorc` is
+    read, as with **--norc**.  Use this when **dozo** is called by another
+    command, such as `make`.  It is not passed to the container.
+
+- `GETOPTEX_NO_USER_SETTINGS`
+
+    The variable of [Getopt::EX](https://metacpan.org/pod/Getopt%3A%3AEX), which stops the startup files of
+    commands: `1` or `*` for all of them, or a list of names separated
+    by spaces or commas.  No `.dozorc` is read when it is for all, or has
+    `dozo` in the list.
 
 ## Inherited Variables
 
