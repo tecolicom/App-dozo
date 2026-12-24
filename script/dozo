@@ -139,12 +139,33 @@ bundle() {
     exit 0
 }
 
+# The version of the latest release on GitHub, from the address which
+# releases/latest goes to
+RELEASES=https://github.com/tecolicom/App-dozo/releases
+latest_version() {
+    local url
+    url=$(curl -fsSLI --max-time 5 -o /dev/null -w '%{url_effective}' "$RELEASES/latest" 2>/dev/null) &&
+        [[ $url =~ /tag/([0-9]+(\.[0-9]+)+)$ ]] && echo "${BASH_REMATCH[1]}"
+}
+
 # --upgrade callback: print the command which upgrades this script, for
 # the ways to install it which can be told: the single file by its mark,
 # and Homebrew by its directory.  For the others, the output is only
-# comments, so that "dozo --upgrade | sh" does not install another one.
+# comments, so that "dozo --upgrade | sh" does not install another one,
+# and so it is when this is the latest version.
 upgrade() {
-    local self=${BASH_SOURCE[0]} dir file
+    local self=${BASH_SOURCE[0]} dir file latest
+    if ! latest=$(latest_version); then
+        echo "# dozo $my_version (cannot tell the latest version)"
+    elif [[ $latest == "$my_version" ]]; then
+        echo "# dozo $my_version is the latest version"
+        exit 0
+    elif [[ $(printf '%s\n' "$latest" "$my_version" | sort -V | tail -n 1) == "$my_version" ]]; then
+        echo "# dozo $my_version is newer than the latest release, $latest"
+        exit 0
+    else
+        echo "# dozo $my_version -> $latest"
+    fi
     while [[ -L $self ]]; do
         dir=$(cd -P -- "$(dirname -- "$self")" && pwd)
         self=$(readlink -- "$self")
@@ -155,7 +176,7 @@ upgrade() {
         echo "brew upgrade app-dozo"
     elif grep -qxF "$GOL_MARK" "$self"; then
         printf -v file %q "$self"
-        echo "curl -fsSL -o $file.new https://github.com/tecolicom/App-dozo/releases/latest/download/dozo &&"
+        echo "curl -fsSL -o $file.new $RELEASES/latest/download/dozo &&"
         echo "chmod +x $file.new &&"
         echo "mv $file.new $file"
     else
@@ -1290,14 +1311,16 @@ A file made this way prints itself again.
 
 =item B<--upgrade>
 
-Print the command to upgrade B<dozo>, and exit.  Nothing is changed;
-give the output to the shell to run it:
+Look up the latest version on GitHub, print the command to upgrade
+B<dozo> when there is a newer one, and exit.  Nothing is changed; give
+the output to the shell to run it:
 
     dozo --upgrade | sh
 
 It is for the single file and for Homebrew.  How B<dozo> was installed
 cannot be told otherwise, and the output is then only comments.  The
-newest version is not looked up.
+Homebrew formula may be behind the release on GitHub.  The command is
+printed as well when the latest version cannot be told.
 
 =item B<--norc>
 

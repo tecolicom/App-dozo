@@ -210,14 +210,16 @@ variables as well.
 
 - **--upgrade**
 
-    Print the command to upgrade **dozo**, and exit.  Nothing is changed;
-    give the output to the shell to run it:
+    Look up the latest version on GitHub, print the command to upgrade
+    **dozo** when there is a newer one, and exit.  Nothing is changed; give
+    the output to the shell to run it:
 
         dozo --upgrade | sh
 
     It is for the single file and for Homebrew.  How **dozo** was installed
     cannot be told otherwise, and the output is then only comments.  The
-    newest version is not looked up.
+    Homebrew formula may be behind the release on GitHub.  The command is
+    printed as well when the latest version cannot be told.
 
 - **--norc**
 

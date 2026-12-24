@@ -111,19 +111,39 @@ subtest '--upgrade' => sub {
     system("$dozo -q --bundle > '$f'; chmod +x '$f'; cp $dozo $dir/Cellar/app-dozo/1/bin/dozo") == 0 or die;
     symlink '../Cellar/app-dozo/1/bin/dozo', "$dir/bin/dozo" or die;
 
-    is(`$dir/bin/dozo --upgrade 2>&1`, "brew upgrade app-dozo\n", 'Homebrew');
-    my $out = `$dozo --upgrade 2>&1`;
-    like($out, qr/^# \Q$dozo\E: upgrade it in the way/, 'another way');
-    unlike($out, qr/^[^#]/m, '... only comments');
-
-    $out = `'$f' --upgrade 2>&1`;
-    like($out, qr{^curl .* https://github\.com/tecolicom/App-dozo/releases/latest/download/dozo &&$}m, 'the single file');
+    # curl of the stub: the latest version is $LATEST, or cannot be told
     open my $fh, '>', "$dir/stub/curl" or die;
-    print $fh qq{#!/bin/sh\n[ "\$FAIL" ] && exit 22\necho 'echo new' > "\$3"\n};
+    print $fh <<'END';
+#!/bin/sh
+case "$*" in
+    *releases/latest) [ "$LATEST" ] || exit 6
+        printf %s "https://github.com/tecolicom/App-dozo/releases/$LATEST" ;;
+    *) [ "$FAIL" ] && exit 22
+        echo 'echo new' > "$3" ;;
+esac
+END
     close $fh; chmod 0755, "$dir/stub/curl";
     local $ENV{PATH} = "$dir/stub:$ENV{PATH}";
+    chomp(my $now = `$dozo --version`);
+
+    for ([ 'tag/99.01',   qr/^# dozo \Q$now\E -> 99\.01\n/, 'a newer one' ],
+         [ '',            qr/^# dozo \Q$now\E \(cannot tell the latest version\)\n/, 'no answer' ],
+         [ 'tag/x;ls',    qr/^# dozo \Q$now\E \(cannot tell the latest version\)\n/, 'a strange answer' ]) {
+        my($latest, $head, $name) = @$_;
+        local $ENV{LATEST} = $latest;
+        like(`$dir/bin/dozo --upgrade 2>&1`, qr/${head}brew upgrade app-dozo\n\z/, "$name: Homebrew");
+        my $out = `$dozo --upgrade 2>&1`;
+        like($out, qr/${head}# \Q$dozo\E: upgrade it in the way/, "$name: another way");
+        unlike($out, qr/^[^#]/m, '... only comments');
+        like(`'$f' --upgrade 2>&1`, qr{${head}curl .* https://github\.com/tecolicom/App-dozo/releases/latest/download/dozo &&\n}, "$name: the single file");
+    }
+    for ([ $now, 'is the latest version' ], [ '0.01', 'is newer than the latest release, 0.01' ]) {
+        local $ENV{LATEST} = "tag/$_->[0]";
+        is(`'$f' --upgrade 2>&1`, "# dozo $now $_->[1]\n", "$_->[1]: no command");
+    }
+    local $ENV{LATEST} = 'tag/99.01';
     { local $ENV{FAIL} = 1; system("'$f' --upgrade | sh") }
-    like(`'$f' --version`, qr/^\d/, '... left as it is when curl fails');
+    is(`'$f' --version`, "$now\n", '... left as it is when curl fails');
     is(system("'$f' --upgrade | sh"), 0, '... run by sh');
     is(`sh '$f'`, "new\n", '... replaced');
     ok(-x $f, '... executable');
