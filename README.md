@@ -92,10 +92,10 @@ your PATH.
 
 A self-contained single file, which needs no other part of the
 distribution, is attached to each release on GitHub; download it and
-place it in your PATH:
+place it in your PATH.  Do the same to upgrade it:
 
     curl -fsSLo ~/.local/bin/dozo \
-        https://github.com/tecolicom/App-dozo/releases/download/VERSION/dozo
+        https://github.com/tecolicom/App-dozo/releases/latest/download/dozo
     chmod +x ~/.local/bin/dozo
 
 The same file is made by `dozo --bundle` from an installed **Dôzo**,
