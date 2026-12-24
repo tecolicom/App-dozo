@@ -28,6 +28,7 @@ dozo -I IMAGE [ options ] [ command ... ]
     -h, --help         show help
         --version      show version
         --bundle       print a self-contained dozo
+        --upgrade      print the command to upgrade dozo
         --norc         do not read .dozorc (first option only)
     -d, --debug        debug mode (show full command)
     -x, --trace        trace mode (set -x)
@@ -135,6 +136,32 @@ bundle() {
     echo "# end of getoptlong.sh"
     echo $'#\f'
     sed -e 1d "$self"
+    exit 0
+}
+
+# --upgrade callback: print the command which upgrades this script, for
+# the ways to install it which can be told: the single file by its mark,
+# and Homebrew by its directory.  For the others, the output is only
+# comments, so that "dozo --upgrade | sh" does not install another one.
+upgrade() {
+    local self=${BASH_SOURCE[0]} dir file
+    while [[ -L $self ]]; do
+        dir=$(cd -P -- "$(dirname -- "$self")" && pwd)
+        self=$(readlink -- "$self")
+        [[ $self == /* ]] || self=$dir/$self
+    done
+    self=$(cd -P -- "$(dirname -- "$self")" && pwd)/${self##*/}
+    if [[ $self == */Cellar/* ]]; then
+        echo "brew upgrade app-dozo"
+    elif grep -qxF "$GOL_MARK" "$self"; then
+        printf -v file %q "$self"
+        echo "curl -fsSL -o $file.new https://github.com/tecolicom/App-dozo/releases/latest/download/dozo &&"
+        echo "chmod +x $file.new &&"
+        echo "mv $file.new $file"
+    else
+        echo "# $self: upgrade it in the way it was installed, for example:"
+        echo "#   cpanm App::dozo"
+    fi
     exit 0
 }
 
@@ -484,6 +511,7 @@ declare -A OPTS=(
     [       help | h ! # show help                       ]=
     [    version |   ! # show version                    ]=
     [     bundle |   ! # print self-contained dozo       ]=
+    [    upgrade |   ! # print command to upgrade        ]=
     [       norc |   ! # do not read .dozorc             ]=
     [      debug | d   # debug mode                      ]=
     [      trace | x ! # trace mode (set -x)             ]=
@@ -1139,7 +1167,7 @@ your PATH.
 
 A self-contained single file, which needs no other part of the
 distribution, is attached to each release on GitHub; download it and
-place it in your PATH.  Do the same to upgrade it:
+place it in your PATH.  Do the same to upgrade it, or see B<--upgrade>:
 
     curl -fsSLo ~/.local/bin/dozo \
         https://github.com/tecolicom/App-dozo/releases/latest/download/dozo
@@ -1259,6 +1287,17 @@ available:
     dozo --bundle > ~/.local/bin/dozo-single
 
 A file made this way prints itself again.
+
+=item B<--upgrade>
+
+Print the command to upgrade B<dozo>, and exit.  Nothing is changed;
+give the output to the shell to run it:
+
+    dozo --upgrade | sh
+
+It is for the single file and for Homebrew.  How B<dozo> was installed
+cannot be told otherwise, and the output is then only comments.  The
+newest version is not looked up.
 
 =item B<--norc>
 

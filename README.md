@@ -18,6 +18,7 @@ dozo -I IMAGE \[ options \] \[ command ... \]
     -h, --help         show help
         --version      show version
         --bundle       print a self-contained dozo
+        --upgrade      print the command to upgrade dozo
         --norc         do not read .dozorc (first option only)
     -d, --debug        debug mode (show full command)
     -x, --trace        trace mode (set -x)
@@ -92,7 +93,7 @@ your PATH.
 
 A self-contained single file, which needs no other part of the
 distribution, is attached to each release on GitHub; download it and
-place it in your PATH.  Do the same to upgrade it:
+place it in your PATH.  Do the same to upgrade it, or see **--upgrade**:
 
     curl -fsSLo ~/.local/bin/dozo \
         https://github.com/tecolicom/App-dozo/releases/latest/download/dozo
@@ -206,6 +207,17 @@ variables as well.
         dozo --bundle > ~/.local/bin/dozo-single
 
     A file made this way prints itself again.
+
+- **--upgrade**
+
+    Print the command to upgrade **dozo**, and exit.  Nothing is changed;
+    give the output to the shell to run it:
+
+        dozo --upgrade | sh
+
+    It is for the single file and for Homebrew.  How **dozo** was installed
+    cannot be told otherwise, and the output is then only comments.  The
+    newest version is not looked up.
 
 - **--norc**
 

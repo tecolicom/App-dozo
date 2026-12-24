@@ -103,6 +103,32 @@ subtest '.dozorc parsing' => sub {
     unlike($out, qr/xargs|error|unterminated/i, 'no parsing error for quoted args');
 };
 
+# Test: --upgrade prints a command for the way dozo is installed
+subtest '--upgrade' => sub {
+    my $dir = Cwd::abs_path(tempdir(CLEANUP => 1));
+    system("mkdir -p '$dir/a b' $dir/Cellar/app-dozo/1/bin $dir/bin $dir/stub") == 0 or die;
+    my $f = "$dir/a b/dozo";
+    system("$dozo -q --bundle > '$f'; chmod +x '$f'; cp $dozo $dir/Cellar/app-dozo/1/bin/dozo") == 0 or die;
+    symlink '../Cellar/app-dozo/1/bin/dozo', "$dir/bin/dozo" or die;
+
+    is(`$dir/bin/dozo --upgrade 2>&1`, "brew upgrade app-dozo\n", 'Homebrew');
+    my $out = `$dozo --upgrade 2>&1`;
+    like($out, qr/^# \Q$dozo\E: upgrade it in the way/, 'another way');
+    unlike($out, qr/^[^#]/m, '... only comments');
+
+    $out = `'$f' --upgrade 2>&1`;
+    like($out, qr{^curl .* https://github\.com/tecolicom/App-dozo/releases/latest/download/dozo &&$}m, 'the single file');
+    open my $fh, '>', "$dir/stub/curl" or die;
+    print $fh qq{#!/bin/sh\n[ "\$FAIL" ] && exit 22\necho 'echo new' > "\$3"\n};
+    close $fh; chmod 0755, "$dir/stub/curl";
+    local $ENV{PATH} = "$dir/stub:$ENV{PATH}";
+    { local $ENV{FAIL} = 1; system("'$f' --upgrade | sh") }
+    like(`'$f' --version`, qr/^\d/, '... left as it is when curl fails');
+    is(system("'$f' --upgrade | sh"), 0, '... run by sh');
+    is(`sh '$f'`, "new\n", '... replaced');
+    ok(-x $f, '... executable');
+};
+
 # Test: --norc and the environment variables which stop .dozorc
 subtest 'no .dozorc' => sub {
     my $home = tempdir(CLEANUP => 1);
