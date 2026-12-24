@@ -9,7 +9,7 @@ dozo - Dôzo, Docker with Zero Overhead
 
 # VERSION
 
-Version 1.04
+Version 1.05
 
 # SYNOPSIS
 
