@@ -148,7 +148,8 @@ for option parsing.
     Common environment variables are automatically inherited: `LANG`,
     `TZ`, proxy settings, terminal settings, and API keys for AI/LLM
     services (DeepL, OpenAI, Anthropic, Perplexity).  **--no-secrets** stops
-    the API keys, and **--no-env** all of these.
+    the API keys, and **--no-env** all of these.  When `TZ` is not set, or
+    not inherited, the time zone of the host is given as `TZ`.
 
 - **Flexible Mounting**
 

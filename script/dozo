@@ -450,7 +450,12 @@ export DOCKER_CLI_HINTS=false
 workdir=/work
 # decided from the host's HOME, before -H can change anything
 feature_dir=${XDG_CONFIG_HOME:-$HOME/.config}/dozo/features
-localtime=/etc/localtime
+# The time zone of the host as a value of TZ (JST-9), from the last line
+# of its file, which needs no time zone data in the image.  The file is
+# not mounted: /etc/localtime of an image is often a link to the file of
+# UTC, and UTC itself would be replaced by the local time.
+{ timezone=$(tail -n 1 /etc/localtime) || :; } 2>/dev/null
+[[ $timezone =~ ^[-+A-Za-z0-9\<\>,./:]+$ ]] || timezone=
 mount_dir=
 mounting=
 container=
@@ -643,8 +648,12 @@ with_names=("${with[@]}")
 ENV=()
 [[ $mount_home ]] && ENV+=(HOME=$workdir)
 ENV+=("${env[@]}")
-env_opts=()
-for e in "${ENV[@]}"; do env_opts+=(-e "$e"); done
+env_opts=(${timezone:+-e "TZ=$timezone"})
+for e in "${ENV[@]}"; do
+    # docker takes a name which is not set here as one to remove
+    [[ $e == TZ && ! ${TZ+set} ]] && continue
+    env_opts+=(-e "$e")
+done
 
 # -B: do not wait for a terminal, but pass piped input
 tty_opts=()
@@ -1138,7 +1147,6 @@ fi
 [[   $live       ]] && dockopt+=(--name "$container"
                          --label "dozo.mount=$live_mount" --label "dozo.image=$image"
                          --label "dozo.version=$my_version")
-[[ -e $localtime ]] && dockopt+=(-v $localtime:$localtime:ro)
 [[ ! $unmount    ]] && dockopt+=(
         -v "${mount_dir:-$cwd}:${workdir}:${mount_mode}"
         -w "$container_workdir"
@@ -1257,7 +1265,8 @@ the image name and mount directory.
 Common environment variables are automatically inherited: C<LANG>,
 C<TZ>, proxy settings, terminal settings, and API keys for AI/LLM
 services (DeepL, OpenAI, Anthropic, Perplexity).  B<--no-secrets> stops
-the API keys, and B<--no-env> all of these.
+the API keys, and B<--no-env> all of these.  When C<TZ> is not set, or
+not inherited, the time zone of the host is given as C<TZ>.
 
 =item B<Flexible Mounting>
 

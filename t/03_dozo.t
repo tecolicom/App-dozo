@@ -1071,6 +1071,32 @@ subtest 'default environment variables' => sub {
     chdir $empty_home or die;
 };
 
+subtest 'time zone of the host' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    open my $fh, '>', "$dir/docker" or die;
+    print $fh "#!/bin/bash\n[[ \$1 == run ]] && printf '[%s]' \"\$\@\"\nexit 0\n";
+    close $fh;
+    chmod 0755, "$dir/docker" or die;
+    local $ENV{PATH} = "$dir:$ENV{PATH}";
+    my $run = sub { `$dozo -U -I alpine @_ true 2>/dev/null` };
+
+    delete local $ENV{TZ};
+    my $out = $run->('');
+    like($out, qr/^\[run\]/, 'docker run');
+    unlike($out, qr{/etc/localtime}, 'the file is not mounted over UTC of the image');
+    unlike($out, qr/\[TZ\]/, 'TZ not set: not given by its name, which would remove the value');
+
+    my($zone) = `tail -n 1 /etc/localtime 2>/dev/null` =~ /^([-+A-Za-z0-9<>,.\/:]+)$/;
+  SKIP: {
+        skip 'no time zone in /etc/localtime', 4 unless defined $zone;
+        like($out, qr/\[-e\]\[TZ=\Q$zone\E\]/, 'TZ not set: that of the host');
+        like($run->('--no-env'), qr/\[TZ=\Q$zone\E\]/, '--no-env: that of the host');
+        like($run->('-E TZ=UTC0'), qr/\[TZ=\Q$zone\E\].*\[TZ=UTC0\]/, '-E TZ=...: after it');
+        local $ENV{TZ} = 'Asia/Tokyo';
+        like($run->(''), qr/\[TZ=\Q$zone\E\].*\[TZ\]/, 'TZ set: after it');
+    }
+};
+
 subtest '-O and -P: an escaped space is not a separator' => sub {
     my $dir = tempdir(CLEANUP => 1);
     open my $fh, '>', "$dir/docker" or die;
