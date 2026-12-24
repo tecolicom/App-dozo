@@ -160,7 +160,7 @@ upgrade() {
         echo "mv $file.new $file"
     else
         echo "# $self: upgrade it in the way it was installed, for example:"
-        echo "#   cpanm App::dozo"
+        echo "#   cpanm -n App::dozo"
     fi
     exit 0
 }
