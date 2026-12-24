@@ -154,7 +154,7 @@ latest_version() {
 # comments, so that "dozo --upgrade | sh" does not install another one,
 # and so it is when this is the latest version.
 upgrade() {
-    local self=${BASH_SOURCE[0]} dir file latest
+    local self=${BASH_SOURCE[0]} dir file latest url sum check
     if ! latest=$(latest_version); then
         echo "# dozo $my_version (cannot tell the latest version)"
     elif [[ $latest == "$my_version" ]]; then
@@ -175,8 +175,20 @@ upgrade() {
     if [[ $self == */Cellar/* ]]; then
         echo "brew upgrade app-dozo"
     elif grep -qxF "$GOL_MARK" "$self"; then
+        # the checksum is a part of the command, and there is no command
+        # when the new file could not be checked
+        [[ $latest ]] || exit 0
+        url=$RELEASES/download/$latest/dozo
+        sum=$(curl -fsSL --max-time 5 "$url.sha256" 2>/dev/null) || sum=
+        sum=${sum%%[[:space:]]*}
+        [[ $sum =~ ^[0-9a-f]{64}$ ]] || { echo "# cannot get the checksum of dozo $latest"; exit 0; }
+        if   command -v sha256sum >/dev/null; then check="sha256sum -c -"
+        elif command -v shasum >/dev/null;    then check="shasum -a 256 -c -"
+        else echo "# sha256sum or shasum is required to check the new file"; exit 0
+        fi
         printf -v file %q "$self"
-        echo "curl -fsSL -o $file.new $RELEASES/latest/download/dozo &&"
+        echo "curl -fsSL -o $file.new $url &&"
+        echo "echo '$sum  '$file.new | $check &&"
         echo "chmod +x $file.new &&"
         echo "mv $file.new $file"
     else
@@ -1319,8 +1331,10 @@ the output to the shell to run it:
 
 It is for the single file and for Homebrew.  How B<dozo> was installed
 cannot be told otherwise, and the output is then only comments.  The
-Homebrew formula may be behind the release on GitHub.  The command is
-printed as well when the latest version cannot be told.
+Homebrew formula may be behind the release on GitHub.
+
+The new single file takes the place of the old one only when its
+checksum is right.  This needs C<sha256sum> or C<shasum>.
 
 =item B<--norc>
 

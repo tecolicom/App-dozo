@@ -6,6 +6,7 @@ use Test::More;
 use File::Spec;
 use File::Temp qw(tempdir);
 use Cwd ();
+use Digest::SHA qw(sha256_hex);
 
 # Skip tests on platforms without bash or with old bash
 BEGIN {
@@ -118,13 +119,16 @@ subtest '--upgrade' => sub {
 case "$*" in
     *releases/latest) [ "$LATEST" ] || exit 6
         printf %s "https://github.com/tecolicom/App-dozo/releases/$LATEST" ;;
-    *) [ "$FAIL" ] && exit 22
-        echo 'echo new' > "$3" ;;
+    *download/99.01/dozo.sha256) echo "$SUM  dozo" ;;
+    *download/99.01/dozo) [ "$FAIL" ] && exit 22
+        echo "${BODY:-echo new}" > "$3" ;;
+    *) exit 22 ;;
 esac
 END
     close $fh; chmod 0755, "$dir/stub/curl";
     local $ENV{PATH} = "$dir/stub:$ENV{PATH}";
     chomp(my $now = `$dozo --version`);
+    local $ENV{SUM} = my $sum = sha256_hex("echo new\n");
 
     for ([ 'tag/99.01',   qr/^# dozo \Q$now\E -> 99\.01\n/, 'a newer one' ],
          [ '',            qr/^# dozo \Q$now\E \(cannot tell the latest version\)\n/, 'no answer' ],
@@ -135,7 +139,9 @@ END
         my $out = `$dozo --upgrade 2>&1`;
         like($out, qr/${head}# \Q$dozo\E: upgrade it in the way/, "$name: another way");
         unlike($out, qr/^[^#]/m, '... only comments');
-        like(`'$f' --upgrade 2>&1`, qr{${head}curl .* https://github\.com/tecolicom/App-dozo/releases/latest/download/dozo &&\n}, "$name: the single file");
+        like(`'$f' --upgrade 2>&1`, $latest eq 'tag/99.01'
+             ? qr{${head}curl .* https://github\.com/tecolicom/App-dozo/releases/download/99\.01/dozo &&\necho '$sum  '.*\.new \| sha(256sum|sum -a 256) -c - &&\n}
+             : qr/${head}\z/, "$name: the single file");
     }
     for ([ $now, 'is the latest version' ], [ '0.01', 'is newer than the latest release, 0.01' ]) {
         local $ENV{LATEST} = "tag/$_->[0]";
@@ -144,7 +150,26 @@ END
     local $ENV{LATEST} = 'tag/99.01';
     { local $ENV{FAIL} = 1; system("'$f' --upgrade | sh") }
     is(`'$f' --version`, "$now\n", '... left as it is when curl fails');
-    is(system("'$f' --upgrade | sh"), 0, '... run by sh');
+    { local $ENV{BODY} = '<html>'; system("'$f' --upgrade | sh >/dev/null 2>&1") }
+    is(`'$f' --version`, "$now\n", '... and when the file is not the right one');
+    for my $bad ('', '<html>', "$sum;ls") {
+        local $ENV{SUM} = $bad;
+        is(`'$f' --upgrade 2>&1`, "# dozo $now -> 99.01\n# cannot get the checksum of dozo 99.01\n", "checksum '$bad': no command");
+    }
+    {
+        mkdir "$dir/sys" or die;
+        for my $name (qw(bash sh env cat dirname grep sort tail git xargs printf)) {
+            my($path) = grep { -x } map { "$_/$name" } split /:/, $ENV{PATH} or next;
+            symlink $path, "$dir/sys/$name" or die;
+        }
+        local $ENV{PATH} = "$dir/stub:$dir/sys";
+        like(`'$f' --upgrade 2>&1`, qr/\n# sha256sum or shasum is required .*\n\z/, 'neither sha256sum nor shasum: no command');
+        for (['shasum', 'shasum -a 256 -c -'], ['sha256sum', 'sha256sum -c -']) {
+            symlink '/bin/sh', "$dir/sys/$_->[0]" or die;
+            like(`'$f' --upgrade 2>&1`, qr/ \| \Q$_->[1]\E &&$/m, "$_->[0] is used");
+        }
+    }
+    is(system("'$f' --upgrade | sh >/dev/null"), 0, '... run by sh');
     is(`sh '$f'`, "new\n", '... replaced');
     ok(-x $f, '... executable');
 };

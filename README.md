@@ -218,8 +218,10 @@ variables as well.
 
     It is for the single file and for Homebrew.  How **dozo** was installed
     cannot be told otherwise, and the output is then only comments.  The
-    Homebrew formula may be behind the release on GitHub.  The command is
-    printed as well when the latest version cannot be told.
+    Homebrew formula may be behind the release on GitHub.
+
+    The new single file takes the place of the old one only when its
+    checksum is right.  This needs `sha256sum` or `shasum`.
 
 - **--norc**
 
